@@ -10,7 +10,7 @@ lapop_stack(
   prop_labels = data$proplabel,
   var_labels = data$varlabel,
   value_labels = data$vallabel,
-  xvar = NULL,
+  xvar = FALSE,
   lang = "en",
   main_title = "",
   subtitle = "",
@@ -18,9 +18,12 @@ lapop_stack(
   rev_values = FALSE,
   rev_variables = FALSE,
   hide_small_values = TRUE,
+  display_perc = TRUE,
   order_bars = FALSE,
   subtitle_h_just = 0,
   fixed_aspect_ratio = TRUE,
+  size_aspect_ratio = NULL,
+  vallab_size = 5,
   legendnrow = 1,
   color_scheme = c("#2D708E", "#008381", "#C74E49", "#784885", "#a43d6a", "#202020")
 )
@@ -36,8 +39,8 @@ Each component of the data to be plotted can be manually specified in case
 the default columns in the data frame should not be used (if, for example, the values for a given
 variable were altered and stored in a new column).}
 
-\item{xvar}{Character. Column name to group the plots by. This should match a column name in the dataset.
-Default: NULL (no grouping).}
+\item{xvar}{Logical. If `TRUE`, group the plots using the `xvar_label` column in the dataset.
+If `FALSE`, do not group. Default: `FALSE`.}
 
 \item{lang}{Character.  Changes default subtitle text and source info to either Spanish or English.
 Will not translate input text, such as main title or variable labels.  Takes either "en" (English)
@@ -56,10 +59,13 @@ Default: LAPOP ("Source: LAPOP Lab" will be printed).}
 
 \item{rev_variables}{Logical.  Should the order of the variables be reversed?  Default: FALSE.}
 
-\item{hide_small_values}{Logical.  Should labels for categories with less than 5 percent be hidden?  Default: TRUE.}
+\item{hide_small_values}{Logical.  Should labels for categories with 3 percent or less be hidden?  Default: TRUE.}
 
-\item{order_bars}{Logical.  Should categories be placed in descending order for each bar?  Default: FALSE.
-showing the distributions of multiple categorical variables.}
+\item{display_perc}{Logical. If `TRUE`, use `proplabel`-style labels (for example, with `%`).
+If `FALSE`, use numeric `prop` values without the percent symbol. Default: TRUE.}
+
+\item{order_bars}{Logical.  Should categories be reordered automatically
+based on their values?  Default: FALSE.}
 
 \item{subtitle_h_just}{Numeric.  Move the subtitle/legend text left (negative numbers) or right (positive numbers).
 Ranges from -100 to 100.  Default: 0.}
@@ -67,6 +73,12 @@ Ranges from -100 to 100.  Default: 0.}
 \item{fixed_aspect_ratio}{Logical.  Should the aspect ratio be set to a specific value (0.35)?
 This prevents bars from stretching vertically to fit the plot area.  Set to false when you have
 a large number of bars (> 10).  Default: TRUE.}
+
+\item{size_aspect_ratio}{Numeric. Optional custom bar thickness to use when
+`fixed_aspect_ratio = FALSE`. Default: `NULL`.}
+
+\item{vallab_size}{Numeric. Size of the percentage labels inside the bars.
+Default: 5.}
 
 \item{legendnrow}{Numeric.  How many rows for legend labels. Default: 1.}
 

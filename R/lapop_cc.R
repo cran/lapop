@@ -34,10 +34,22 @@ NULL
 #' or "es" (Spanish).  Default: "en".
 #' @param color_scheme Character.  Color of bars.  Takes hex number, beginning with "#".
 #' Default: #784885.
+#' @param decimals Numeric. Number of decimals to display in default value labels.
+#' Must be an integer from 0 to 3. Default: 0.
+#' @param display_perc Logical. If TRUE, use `proplabel`-style labels (for example, with `%`).
+#' If FALSE, use numeric `prop` values without the percent symbol. Default: TRUE.
+#' @param set_x Numeric. Baseline from which bars should start. Must be a single
+#' value between -100 and 100. Default: 0. When different from 0, bars are
+#' plotted relative to this baseline and numeric axis labels are displayed
+#' automatically.
+#' @param text_nudge Numeric. Move text of data further from or closer to the
+#' confidence interval. Default: 0.
 #' @param label_size Numeric.  Size of text for data labels (percentages above bars).  Default: 5.
 #' @param max_countries Numeric. Threshold for automatic x-axis label rotation. When the number of unique
 #' country labels exceeds this value, labels will be rotated for better readability. Default: 20.
 #' @param label_angle Numeric. Angle (in degrees) to rotate x-axis labels when max_countries is exceeded. Default: 0.
+#' @param horizontal Logical. If TRUE, display bars horizontally. Default: FALSE.
+#' @param display_y Logical. If TRUE, display numeric axis values. Default: FALSE.
 #'
 #' @return Returns an object of class \code{ggplot}, a ggplot figure showing
 #' average values of some variables across multiple countries.
@@ -58,7 +70,16 @@ NULL
 #'          subtitle = "% who say domestic violence is private matter",
 #'          source_info = "LAPOP Lab, AmericasBarometer 2021",
 #'          highlight = "PE",
+#'          decimals = 1,
 #'          ymax = 50)
+#' lapop_cc(df,
+#'          main_title = "Normalization of Intimate Partner Violence in LAC Countries",
+#'          subtitle = "% who say domestic violence is private matter",
+#'          source_info = "LAPOP Lab, AmericasBarometer 2021",
+#'          highlight = "PE",
+#'          decimals = 1,
+#'          ymax = 50,
+#'          horizontal = TRUE)
 #'}
 #'@export
 #'@import ggplot2
@@ -79,9 +100,31 @@ lapop_cc <- function(data, outcome_var = data$prop, lower_bound = data$lb, valla
                      subtitle = "",
                      sort = "",
                      color_scheme = "#784885",
+                     decimals = 0,
+                     display_perc = TRUE,
+                     set_x = 0,
+                     text_nudge = 0,
                      label_size = 5,  # Default size
                      max_countries = 30,
-                     label_angle = 0) {  # Removed label_adjust
+                     label_angle = 0,
+                     horizontal = FALSE,
+                     display_y = FALSE) {  # Removed label_adjust
+
+  if (!is.numeric(decimals) || length(decimals) != 1 || is.na(decimals) ||
+      decimals %% 1 != 0 || decimals < 0 || decimals > 3) {
+    stop("`decimals` must be a single integer between 0 and 3.")
+  }
+  if (!is.numeric(set_x) || length(set_x) != 1 || is.na(set_x) || set_x < -100 || set_x > 100) {
+    stop("`set_x` must be a single numeric value between -100 and 100.")
+  }
+
+  if (missing(label_var)) {
+    if (display_perc) {
+      label_var <- data$proplabel
+    } else {
+    label_var <- sprintf(paste0("%.", decimals, "f"), outcome_var)
+    }
+  }
 
   # Check if we need to rotate labels based on number of unique countries
   rotate_labels <- length(unique(data$vallabel)) > max_countries
@@ -90,13 +133,12 @@ lapop_cc <- function(data, outcome_var = data$prop, lower_bound = data$lb, valla
 
 
   if(all(highlight != "")){
-    data$hl_var = factor(ifelse(vallabel %in% highlight, 0, 1), labels = c("hl", "other"))
-    fill_values = c(paste0(color_scheme, "47"), paste0(color_scheme, "20"))
+    data$hl_var = ifelse(vallabel %in% highlight, "hl", "other")
   }
   else{
-    data$hl_var = factor("other")
-    fill_values = paste0(color_scheme, "47")
+    data$hl_var = "other"
   }
+  data$bar_fill <- ifelse(data$hl_var == "hl", paste0(color_scheme, "47"), paste0(color_scheme, "20"))
 
   if(sort == "hi-lo"){
     data = data[order(-data$prop),]
@@ -105,6 +147,19 @@ lapop_cc <- function(data, outcome_var = data$prop, lower_bound = data$lb, valla
   } else if(sort == "alpha"){
     data = data[order(data$vallabel),]
   }
+
+  data$x_index <- seq_len(nrow(data))
+  data$prop_shifted <- data$prop - set_x
+  data$lb_shifted <- lower_bound - set_x
+  data$ub_shifted <- upper_bound - set_x
+  data$bar_ymin <- pmin(0, data$prop_shifted)
+  data$bar_ymax <- pmax(0, data$prop_shifted)
+  data$label_y <- ifelse(data$prop_shifted < 0,
+                         data$lb_shifted - text_nudge,
+                         data$ub_shifted + text_nudge)
+  data$label_vjust <- ifelse(data$prop_shifted < 0, 1.4, -0.5)
+  data$label_hjust <- ifelse(data$prop_shifted < 0, 1, 0)
+  show_value_axis <- isTRUE(display_y) || set_x != 0
 
   ci_text = ifelse(lang == "es",
                    paste0(" <span style='color:", color_scheme, "; font-size:18pt'> \u0131\u2014\u0131</span> ",
@@ -119,19 +174,27 @@ lapop_cc <- function(data, outcome_var = data$prop, lower_bound = data$lb, valla
   update_geom_defaults("text", list(family = "inter")) # roboto
 
   # Create base plot
-   cc <- ggplot(data=data, aes(x=factor(vallabel, levels = vallabel), y=prop, fill = hl_var)) +
-    geom_bar(stat="identity", color = color_scheme, width = 0.6) +
-    geom_text(aes(label=label_var, y = upper_bound), vjust= -0.5,
+   cc <- ggplot(data=data, aes(x = x_index, y = prop_shifted)) +
+    geom_rect(aes(xmin = x_index - 0.3, xmax = x_index + 0.3, ymin = bar_ymin, ymax = bar_ymax),
+              fill = data$bar_fill,
+              color = color_scheme,
+              inherit.aes = FALSE) +
+    geom_hline(yintercept = 0, linewidth = 0.6, linetype = "solid", colour = "#dddddf") +
+    geom_text(aes(label=label_var, y = label_y),
+              vjust = if (horizontal) 0.5 else data$label_vjust,
+              hjust = if (horizontal) data$label_hjust else 0.5,
               size=current_label_size, fontface = "bold", color = color_scheme) +
-    geom_errorbar(aes(ymin=lower_bound, ymax=upper_bound), width = 0.15, color = color_scheme, linetype = "solid") +
-    scale_fill_manual(breaks = "other",
-                      values = fill_values,
-                      labels = paste0(" <span style='color:#585860; font-size:13pt'> ",
-                                      subtitle,
-                                      "<span style='color:#FFFFFF00'>-----------</span>",
-                                      ci_text),
-                      na.value = paste0(color_scheme, "90")) +
-    scale_y_continuous(limits = c(ymin, ymax), expand = expansion(mult = 0.002)) +
+    geom_errorbar(aes(ymin=lb_shifted, ymax=ub_shifted), width = 0.15, color = color_scheme, linetype = "solid") +
+    scale_x_continuous(
+      breaks = data$x_index,
+      labels = data$vallabel,
+      expand = expansion(add = c(0.5, 0.5))
+    ) +
+    scale_y_continuous(
+      limits = c(ymin - set_x, ymax - set_x),
+      labels = function(x) x + set_x,
+      expand = if (horizontal) expansion(mult = c(0.002, 0.08)) else expansion(mult = 0.002)
+    ) +
     labs(title=main_title,
          y = "",
          x = "",
@@ -145,21 +208,56 @@ lapop_cc <- function(data, outcome_var = data$prop, lower_bound = data$lb, valla
           panel.border = element_blank(),
           axis.line.x = element_line(linewidth = 0.6, linetype = "solid", colour = "#dddddf"),
           axis.text = element_text(size = ifelse(rotate_labels, 10, 14), color = "#585860", face = "bold"),
-          axis.text.y = element_blank(),
+          axis.text.y = if (show_value_axis) {
+            element_text(size = ifelse(rotate_labels, 10, 14), color = "#585860", face = "bold")
+          } else {
+            element_blank()
+          },
           axis.ticks = element_blank(),
-          legend.position = "top",
-          legend.title = element_blank(),
-          legend.justification='left',
-          legend.margin = margin(t=0, b=0, l=0, r=0),
-          legend.text = element_markdown(family = "inter-light")) # nunito-light
+          plot.margin = if (horizontal) margin(t = 10, r = 40, b = 10, l = 10) else margin(t = 10, r = 10, b = 5.5, l = 5.5)) # nunito-light
+
+  if (subtitle != "") {
+    cc <- cc +
+      annotate("text",
+               x = -Inf, y = Inf,
+               label = subtitle,
+               hjust = -0.02, vjust = 1.8,
+               family = "inter-light",
+               size = 4.5,
+               color = "#585860") +
+      ggtext::geom_richtext(
+        data = data.frame(x = Inf, y = Inf, label = ci_text),
+        aes(x = x, y = y, label = label),
+        inherit.aes = FALSE,
+        hjust = 1.02, vjust = 1.6,
+        fill = NA, label.color = NA,
+        family = "inter-light",
+        size = 4.5
+      )
+  } else {
+    cc <- cc +
+      ggtext::geom_richtext(
+        data = data.frame(x = Inf, y = Inf, label = ci_text),
+        aes(x = x, y = y, label = label),
+        inherit.aes = FALSE,
+        hjust = 1.02, vjust = 1.6,
+        fill = NA, label.color = NA,
+        family = "inter-light",
+        size = 4.5
+      )
+  }
 
   # Apply label rotation if needed
-  if(rotate_labels) {
+  if(rotate_labels && !horizontal) {
    cc <- cc + theme(axis.text.x = element_text(angle = label_angle,
                                               hjust = 0.5, vjust = 1))
 
     # Adjust plot margins to accommodate rotated labels
      cc <-  cc + theme(plot.margin = margin(t = 10, r = 10, b = max(10, current_label_size*5), l = 10))
+  }
+
+  if (horizontal) {
+    cc <- cc + coord_flip(clip = "off")
   }
 
   return(cc)

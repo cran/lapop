@@ -16,10 +16,14 @@ lapop_coef(
   main_title = "",
   subtitle = "",
   source_info = "",
+  sort = "coef",
+  order = "hi-lo",
   ymin = NULL,
   ymax = NULL,
   pred_prob = FALSE,
   color_scheme = "#784885",
+  dot_size = 5.5,
+  coef_label_size = 5,
   subtitle_h_just = 0
 )
 }
@@ -42,11 +46,18 @@ or "es" (Spanish).  Default: "en".}
 \item{main_title}{Character.  Title of graph.  Default: None.}
 
 \item{subtitle}{Character.  Describes the values/data shown in the graph, e.g., "Regression coefficients".
-Default: None.}
+Default: automatic text based on `pred_prob`.}
 
 \item{source_info}{Character.  Information on dataset used (country, years, version, etc.),
 which is added to the end of "Source: " in the bottom-left corner of the graph.
 Default: None (only "Source: " will be printed).}
+
+\item{sort}{Character. The metric by which the coefficients are sorted. Options:
+`"coef"` (coefficient values) or `"alpha"` (alphabetical by variable label).
+Default: `"coef"`.}
+
+\item{order}{Character. Whether data should be sorted from low to high or high to low
+on the selected sort metric. Options: `"hi-lo"` and `"lo-hi"`. Default: `"hi-lo"`.}
 
 \item{ymin, ymax}{Numeric.  Minimum and maximum values for y-axis. Default: dynamic.}
 
@@ -55,6 +66,10 @@ Will only change text in the legend, not the data.  Default: FALSE.}
 
 \item{color_scheme}{Character.  Color of bars.  Takes hex number, beginning with "#".
 Default: "#784885" (purple).}
+
+\item{dot_size}{Numeric. Size of the dots. Default: 5.5.}
+
+\item{coef_label_size}{Numeric. Size of the coefficient labels. Default: 5.}
 
 \item{subtitle_h_just}{Numeric.  Move the subtitle/legend text left (negative numbers) or right (positive numbers).
 Ranges from -100 to 100.  Default: 0.}

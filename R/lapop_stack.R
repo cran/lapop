@@ -19,6 +19,7 @@ lapop_sb <- function(data, outcome_var = data$prop, prop_labels = data$proplabel
                         rev_values = FALSE,
                         rev_variables = FALSE,
                         hide_small_values = TRUE,
+                        display_perc = TRUE,
                         order_bars = FALSE,
                         subtitle_h_just = 0,
                         color_scheme = c("#2D708E", "#1F9689", "#00ADA9", "#21A356", "#568424", "#ACB014")){
@@ -32,6 +33,7 @@ lapop_sb <- function(data, outcome_var = data$prop, prop_labels = data$proplabel
               rev_values = rev_values,
               rev_variables = rev_variables,
               hide_small_values = hide_small_values,
+              display_perc = display_perc,
               order_bars = order_bars,
               subtitle_h_just = subtitle_h_just,
               color_scheme = color_scheme)
@@ -53,8 +55,8 @@ NULL
 #' Each component of the data to be plotted can be manually specified in case
 #' the default columns in the data frame should not be used (if, for example, the values for a given
 #' variable were altered and stored in a new column).
-#' @param xvar Character. Column name to group the plots by. This should match a column name in the dataset.
-#' Default: NULL (no grouping).
+#' @param xvar Logical. If `TRUE`, group the plots using the `xvar_label` column in the dataset.
+#' If `FALSE`, do not group. Default: `FALSE`.
 #' @param main_title Character.  Title of graph.  Default: None.
 #' @param source_info Character.  Information on dataset used (country, years, version, etc.),
 #' which is added to the end of "Source: " in the bottom-left corner of the graph.
@@ -73,11 +75,17 @@ NULL
 #' @param fixed_aspect_ratio Logical.  Should the aspect ratio be set to a specific value (0.35)?
 #' This prevents bars from stretching vertically to fit the plot area.  Set to false when you have
 #' a large number of bars (> 10).  Default: TRUE.
+#' @param size_aspect_ratio Numeric. Optional custom bar thickness to use when
+#' `fixed_aspect_ratio = FALSE`. Default: `NULL`.
 #' @param rev_variables Logical.  Should the order of the variables be reversed?  Default: FALSE.
 #' @param rev_values Logical.  Should the order of the values for each variable be reversed?  Default: FALSE.
-#' @param hide_small_values Logical.  Should labels for categories with less than 5 percent be hidden?  Default: TRUE.
-#' @param order_bars Logical.  Should categories be placed in descending order for each bar?  Default: FALSE.
-#' showing the distributions of multiple categorical variables.
+#' @param hide_small_values Logical.  Should labels for categories with 3 percent or less be hidden?  Default: TRUE.
+#' @param display_perc Logical. If `TRUE`, use `proplabel`-style labels (for example, with `%`).
+#' If `FALSE`, use numeric `prop` values without the percent symbol. Default: TRUE.
+#' @param vallab_size Numeric. Size of the percentage labels inside the bars.
+#' Default: 5.
+#' @param order_bars Logical.  Should categories be reordered automatically
+#' based on their values?  Default: FALSE.
 #' @param legendnrow Numeric.  How many rows for legend labels. Default: 1.
 #' @return Returns an object of class \code{ggplot}, a ggplot stacked bar graph
 #'
@@ -103,6 +111,7 @@ NULL
 #'@import ggplot2
 #'@import ggtext
 #'@import showtext
+#'@importFrom stats ave
 #'@importFrom stats reorder
 
 #'
@@ -113,7 +122,7 @@ lapop_stack <- function(data,
                         prop_labels = data$proplabel,
                         var_labels = data$varlabel,
                         value_labels = data$vallabel,
-                        xvar = NULL,
+                        xvar = FALSE,
                         lang = "en",
                         main_title = "",
                         subtitle = "",
@@ -121,23 +130,24 @@ lapop_stack <- function(data,
                         rev_values = FALSE,
                         rev_variables = FALSE,
                         hide_small_values = TRUE,
+                        display_perc = TRUE,
                         order_bars = FALSE,
                         subtitle_h_just = 0,
                         fixed_aspect_ratio = TRUE,
+                        size_aspect_ratio = NULL,
+                        vallab_size = 5,
                         legendnrow = 1,
-                        color_scheme = c("#2D708E", "#008381", "#C74E49", "#784885", "#a43d6a","#202020")){
+                        color_scheme = c("#2D708E", "#008381", "#C74E49", "#784885", "#a43d6a", "#202020")) {
 
-  # Ensure proper data types
-  if(!inherits(var_labels, "character") & !inherits(var_labels, "factor")){
+  if (!inherits(var_labels, "character") & !inherits(var_labels, "factor")) {
     var_labels = as.character(var_labels)
     data$varlabels = as.character(data$varlabel)
   }
-  if(!inherits(value_labels, "character") & !inherits(value_labels, "factor")){
+  if (!inherits(value_labels, "character") & !inherits(value_labels, "factor")) {
     value_labels = as.character(value_labels)
     data$vallabel = as.character(data$vallabel)
   }
 
-  # Create a new data frame for plotting
   plot_data <- data.frame(
     var_labels = var_labels,
     value_labels = value_labels,
@@ -145,160 +155,242 @@ lapop_stack <- function(data,
     prop_labels = prop_labels
   )
 
-  # Add grouping variable if provided
-  if (!is.null(xvar)) {
-    if (xvar %in% colnames(data)) {
-      plot_data$group_var <- data[[xvar]]
+  plot_data$label_text <- if (isTRUE(display_perc)) {
+    as.character(plot_data$prop_labels)
+  } else {
+    as.character(plot_data$outcome_var)
+  }
+
+  if (isTRUE(xvar)) {
+    if ("xvar_label" %in% colnames(data)) {
+      plot_data$group_var <- data[["xvar_label"]]
     } else {
-      warning(paste("Column", xvar, "not found in data. Ignoring grouping."))
-      xvar <- NULL
+      warning("Column `xvar_label` not found in data. Define `xvar` in `lpr_stack()` to create `xvar_label`. Ignoring grouping.")
+      xvar <- FALSE
     }
+  } else {
+    xvar <- FALSE
   }
 
-  # Set up colors
-  mycolors = rev(color_scheme[seq_along(unique(value_labels))])
-
-  # Handle value label ordering
-  if(rev_values == TRUE){
-    plot_data$value_labels = factor(plot_data$value_labels, levels = unique(plot_data$value_labels))
-  } else{
-    plot_data$value_labels = factor(plot_data$value_labels, levels = rev(unique(plot_data$value_labels)))
+  if (inherits(value_labels, "factor")) {
+    value_levels <- levels(value_labels)
+  } else {
+    value_levels <- unique(value_labels)
   }
 
-  # Determine x-axis positions
-  if (!is.null(xvar)) {
-    # When grouped, create a combined label of var_label and group_var
+  if (rev_values == TRUE) {
+    value_levels <- rev(value_levels)
+  }
+
+  plot_data$value_labels <- factor(plot_data$value_labels, levels = value_levels)
+
+  mycolors <- color_scheme[seq_along(value_levels)]
+  names(mycolors) <- value_levels
+  bar_width <- if (isTRUE(fixed_aspect_ratio) || is.null(size_aspect_ratio)) 0.6 else size_aspect_ratio
+
+  if (isTRUE(xvar)) {
     plot_data$combined_label <- plot_data$group_var
 
-    # Handle variable ordering
     if (rev_variables) {
       positions <- rev(unique(plot_data$combined_label))
     } else {
       positions <- unique(plot_data$combined_label)
     }
 
-    # For x-axis label display
     plot_data$x_display <- plot_data$combined_label
   } else {
-    # When not grouped, use var_labels directly
     if (rev_variables) {
       positions <- rev(unique(plot_data$var_labels))
     } else {
       positions <- unique(plot_data$var_labels)
     }
 
-    # For x-axis label display
     plot_data$x_display <- plot_data$var_labels
   }
 
-  update_geom_defaults("text", list(family = "inter")) # roboto
+  group_totals <- ave(plot_data$outcome_var, plot_data$x_display, FUN = sum)
+  plot_data$plot_value <- ifelse(
+    group_totals > 0,
+    plot_data$outcome_var / group_totals * 100,
+    plot_data$outcome_var
+  )
 
-  # Handle ordering of bars if requested
-  if(order_bars == TRUE){
-    if (!is.null(xvar)) {
-      # With grouping, order within each group
+  update_geom_defaults("text", list(family = "inter"))
+
+  if (order_bars == TRUE) {
+    if (isTRUE(xvar)) {
       plot_data$x_display <- factor(plot_data$x_display)
 
-      # Create an ordering function that works with grouped data
-      plot <- ggplot(plot_data, aes(y = outcome_var, x = x_display,
-                                    fill = reorder(value_labels, outcome_var), label = prop_labels))
+      plot <- ggplot(
+        plot_data,
+        aes(
+          y = plot_value,
+          x = x_display,
+          fill = reorder(value_labels, outcome_var),
+          label = label_text
+        )
+      )
     } else {
-      # Without grouping, order as before
       plot_data$var_labels <- factor(plot_data$var_labels, levels = unique(plot_data$var_labels))
       plot_data$x_display <- plot_data$var_labels
 
-      plot <- ggplot(plot_data, aes(y = outcome_var, x = x_display,
-                                    fill = reorder(value_labels, outcome_var), label = prop_labels))
+      plot <- ggplot(
+        plot_data,
+        aes(
+          y = plot_value,
+          x = x_display,
+          fill = reorder(value_labels, outcome_var),
+          label = label_text
+        )
+      )
     }
 
-    # Generate the ordered plot
     plot +
-      geom_bar(position = "stack", stat = "identity", width = 0.6) +
-      geom_text(aes(label = ifelse(outcome_var >= 5, prop_labels, NA)),
-                position = position_stack(vjust = 0.5), color = "#FFFFFF",
-                fontface = "bold", size = 5, na.rm=T) +
-      ggrepel::geom_text_repel(aes(label = ifelse(outcome_var < 5 & hide_small_values == FALSE, prop_labels, NA)),
-                               position = position_stack(vjust = 0.5),
-                               color = "#FFFFFF", segment.color = 'transparent',
-                               fontface = "bold", size = 4, family = "inter", # roboto
-                               direction = "y",
-                               force_pull = 0.2, force = 5, na.rm=T) +
+      geom_bar(position = position_stack(reverse = TRUE), stat = "identity", width = bar_width) +
+      geom_text(
+        aes(label = ifelse(outcome_var > 3, label_text, NA)),
+        position = position_stack(vjust = 0.5, reverse = TRUE),
+        color = "#FFFFFF",
+        fontface = "bold",
+        size = vallab_size,
+        na.rm = TRUE
+      ) +
+      ggrepel::geom_text_repel(
+        aes(label = ifelse(outcome_var <= 3 & hide_small_values == FALSE, label_text, NA)),
+        position = position_stack(vjust = 0.5, reverse = TRUE),
+        color = "#FFFFFF",
+        segment.color = "transparent",
+        fontface = "bold",
+        size = 4,
+        family = "inter",
+        direction = "y",
+        force_pull = 0.2,
+        force = 5,
+        na.rm = TRUE
+      ) +
       coord_flip() +
-      scale_fill_manual(values = mycolors, guide = guide_legend(reverse = TRUE, nrow = legendnrow), na.translate = FALSE) +
+      scale_fill_manual(values = mycolors, guide = guide_legend(reverse = FALSE, nrow = legendnrow), na.translate = FALSE) +
       scale_x_discrete(limits = positions, expand = c(0, 0)) +
       scale_y_continuous(expand = c(0.02, 0)) +
-      labs(title = main_title,
-           y = "",
-           x = " ",
-           caption = paste0(ifelse(lang == "es" & source_info == "LAPOP", "Fuente: LAPOP Lab",
-                                   ifelse(lang == "en" & source_info == "LAPOP", "Source: LAPOP Lab",
-                                          source_info))),
-           subtitle = subtitle) +
-      theme(text = element_text(size = 14, family = "inter"), # roboto
-            plot.title = element_text(size = 17, family = "inter", face = "bold"), # nunito
-            plot.caption = element_text(size = 10.5, hjust = 0.02, vjust = 2, family = "inter", color="#585860"), # nunito
-            plot.subtitle = element_text(size = 14, family = "inter-light", color="#585860"), # nunito-light
-            axis.title.y = element_blank(),
-            axis.text.x = element_blank(),
-            axis.text.y = element_text(margin=margin(r=0)),
-            axis.ticks = element_blank(),
-            axis.text = element_text(size = 14, family = "inter", color = "#585860", margin=margin(r=5)), # roboto
-            panel.background = element_rect(fill = "white"),
-            panel.grid = element_blank(),
-            legend.position = "top",
-            plot.title.position = "plot",
-            plot.caption.position = "plot",
-            legend.text = element_text(family = "inter", color = "#585860"), # roboto
-            legend.title = element_blank(),
-            legend.justification='left',
-            legend.key.size = unit(1, "line"),
-            legend.margin = margin(t=5,b=5, 0, subtitle_h_just)) +
-      {if(fixed_aspect_ratio)theme(aspect.ratio = 0.35)}
-  } else {
-    # Create the standard plot without ordering bars
-    ggplot(plot_data, aes(fill = value_labels, y = outcome_var, x = x_display, label = prop_labels)) +
-      geom_bar(position = "stack", stat = "identity", width = 0.6) +
-      geom_text(aes(label = ifelse(outcome_var >= 5, prop_labels, NA)),
-                position = position_stack(vjust = 0.5), color = "#FFFFFF",
-                fontface = "bold", size = 5, na.rm=T) +
-      ggrepel::geom_text_repel(aes(label = ifelse(outcome_var < 5 & hide_small_values == FALSE, prop_labels, NA)),
-                               position = position_stack(vjust = 0.5),
-                               color = "#FFFFFF", segment.color = 'transparent',
-                               fontface = "bold", size = 4, family = "inter", # nunito
-                               direction = "y",
-                               force_pull = 0.2, force = 5, na.rm=T) +
-      coord_flip() +
-      scale_fill_manual(values = mycolors, guide=guide_legend(reverse = TRUE, nrow = legendnrow)) +
-      scale_x_discrete(limits = positions, expand = c(0, 0)) +
-      scale_y_continuous(expand = c(0.02, 0)) +
-      labs(title = main_title,
-           y = "",
-           x = " ",
-           caption = paste0(ifelse(lang == "es" & source_info == "LAPOP", "Fuente: LAPOP Lab",
-                                   ifelse(lang == "en" & source_info == "LAPOP", "Source: LAPOP Lab",
-                                          source_info))),
-           subtitle = subtitle) +
-      theme(text = element_text(size = 14, family = "inter"), # roboto
-            plot.title = element_text(size = 17, family = "inter", face = "bold"), # nunito
-            plot.caption = element_text(size = 10.5, hjust = 0, vjust = 2, family = "inter-light", color="#585860"), # roboto
-            plot.subtitle = element_text(size = 14, family = "inter-light", color="#585860"), # nunito
-            axis.title.y = element_blank(),
-            axis.text.x = element_blank(),
-            axis.text.y = element_text(margin=margin(r=0)),
-            axis.ticks = element_blank(),
-            axis.text = element_text(size = 14, family = "inter", color = "#585860", margin=margin(r=5)), # roboto
-            panel.background = element_rect(fill = "white"),
-            panel.grid = element_blank(),
-            legend.position = "top",
-            plot.title.position = "plot",
-            plot.caption.position = "plot",
-            legend.text = element_text(family = "inter", color = "#585860"), # roboto
-            legend.title = element_blank(),
-            legend.justification='left',
-            legend.key.size = unit(1, "line"),
-            legend.margin = margin(t=5,b=5, 0, subtitle_h_just)) +
+      labs(
+        title = main_title,
+        y = "",
+        x = " ",
+        caption = paste0(
+          ifelse(
+            lang == "es" & source_info == "LAPOP",
+            "Fuente: LAPOP Lab",
+            ifelse(lang == "en" & source_info == "LAPOP", "Source: LAPOP Lab", source_info)
+          )
+        ),
+        subtitle = subtitle
+      ) +
+      theme(
+        text = element_text(size = 14, family = "inter"),
+        plot.title = element_text(size = 17, family = "inter", face = "bold"),
+        plot.caption = element_text(size = 10.5, hjust = 0.02, vjust = 2, family = "inter", color = "#585860"),
+        plot.subtitle = element_text(size = 14, family = "inter-light", color = "#585860"),
+        axis.title.y = element_blank(),
+        axis.text.x = element_blank(),
+        axis.text.y = element_text(
+          size = 14,
+          family = "inter",
+          color = "#585860",
+          hjust = 1,
+          vjust = 0.5,
+          margin = margin(r = 5)
+        ),
+        axis.ticks = element_blank(),
+        axis.text = element_text(size = 14, family = "inter", color = "#585860"),
+        panel.background = element_rect(fill = "white"),
+        panel.grid = element_blank(),
+        legend.position = "top",
+        plot.title.position = "plot",
+        plot.caption.position = "plot",
+        legend.text = element_text(family = "inter", color = "#585860"),
+        legend.title = element_blank(),
+        legend.justification = "left",
+        legend.key.size = unit(1, "line"),
+        legend.margin = margin(t = 5, b = 5, 0, subtitle_h_just)
+      ) +
       {
-        if (fixed_aspect_ratio) theme(aspect.ratio = 0.35)
+        if (fixed_aspect_ratio) {
+          theme(aspect.ratio = 0.35)
+        }
+      }
+  } else {
+    ggplot(plot_data, aes(fill = value_labels, y = plot_value, x = x_display, label = label_text)) +
+      geom_bar(position = position_stack(reverse = TRUE), stat = "identity", width = bar_width) +
+      geom_text(
+        aes(label = ifelse(outcome_var > 3, label_text, NA)),
+        position = position_stack(vjust = 0.5, reverse = TRUE),
+        color = "#FFFFFF",
+        fontface = "bold",
+        size = vallab_size,
+        na.rm = TRUE
+      ) +
+      ggrepel::geom_text_repel(
+        aes(label = ifelse(outcome_var <= 3 & hide_small_values == FALSE, label_text, NA)),
+        position = position_stack(vjust = 0.5, reverse = TRUE),
+        color = "#FFFFFF",
+        segment.color = "transparent",
+        fontface = "bold",
+        size = 4,
+        family = "inter",
+        direction = "y",
+        force_pull = 0.2,
+        force = 5,
+        na.rm = TRUE
+      ) +
+      coord_flip() +
+      scale_fill_manual(values = mycolors, guide = guide_legend(reverse = FALSE, nrow = legendnrow)) +
+      scale_x_discrete(limits = positions, expand = c(0, 0)) +
+      scale_y_continuous(expand = c(0.02, 0)) +
+      labs(
+        title = main_title,
+        y = "",
+        x = " ",
+        caption = paste0(
+          ifelse(
+            lang == "es" & source_info == "LAPOP",
+            "Fuente: LAPOP Lab",
+            ifelse(lang == "en" & source_info == "LAPOP", "Source: LAPOP Lab", source_info)
+          )
+        ),
+        subtitle = subtitle
+      ) +
+      theme(
+        text = element_text(size = 14, family = "inter"),
+        plot.title = element_text(size = 17, family = "inter", face = "bold"),
+        plot.caption = element_text(size = 10.5, hjust = 0, vjust = 2, family = "inter-light", color = "#585860"),
+        plot.subtitle = element_text(size = 14, family = "inter-light", color = "#585860"),
+        axis.title.y = element_blank(),
+        axis.text.x = element_blank(),
+        axis.text.y = element_text(
+          size = 14,
+          family = "inter",
+          color = "#585860",
+          hjust = 1,
+          vjust = 0.5,
+          margin = margin(r = 5)
+        ),
+        axis.ticks = element_blank(),
+        axis.text = element_text(size = 14, family = "inter", color = "#585860"),
+        panel.background = element_rect(fill = "white"),
+        panel.grid = element_blank(),
+        legend.position = "top",
+        plot.title.position = "plot",
+        plot.caption.position = "plot",
+        legend.text = element_text(family = "inter", color = "#585860"),
+        legend.title = element_blank(),
+        legend.justification = "left",
+        legend.key.size = unit(1, "line"),
+        legend.margin = margin(t = 5, b = 5, 0, subtitle_h_just)
+      ) +
+      {
+        if (fixed_aspect_ratio) {
+          theme(aspect.ratio = 0.35)
+        }
         }
   }
 }

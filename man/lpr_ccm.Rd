@@ -8,9 +8,11 @@ lpr_ccm(
   data,
   outcome_vars,
   xvar = "pais_lab",
-  rec1 = c(1, 1),
+  by = NULL,
+  rec = c(1, 1),
   rec2 = c(1, 1),
   rec3 = c(1, 1),
+  rec4 = c(1, 1),
   ci_level = 0.95,
   mean = FALSE,
   filesave = "",
@@ -25,14 +27,19 @@ lpr_ccm(
 \item{data}{A survey object.  The data that should be analyzed.}
 
 \item{outcome_vars}{Character vector.  Outcome variable(s) of interest to be plotted
-across country (or other x variable). Max of 3 (three) variables.}
+across country (or other x variable). Max of 4 (four) variables.}
 
 \item{xvar}{Character string. Outcome variables are broken down by this variable. You can set
 xvar to "wave" or "year" for cross-time comparisons. Default: pais_lab.}
 
-\item{rec1, rec2, rec3}{Numeric. The minimum and maximum values of the outcome variable that
+\item{by}{Character string. Optional grouping variable used only when
+`outcome_vars` has length 1. The single outcome will be broken down by the
+levels of `by`, and those levels will be stored in the `var` column for use
+in \code{lapop_ccm()}. Default: NULL.}
+
+\item{rec, rec2, rec3, rec4}{Numeric. The minimum and maximum values of the outcome variable that
 should be included in the numerator of the percentage.  For example, if the variable
-is on a 1-7 scale and rec1 is c(5, 7), the function will show the percentage who chose
+is on a 1-7 scale and rec is c(5, 7), the function will show the percentage who chose
 an answer of 5, 6, 7 out of all valid answers.  Can also supply one value only,
 to produce the percentage that chose that value out of all other values.
 Default: c(1, 1).}
@@ -84,7 +91,7 @@ ym23lpr <- lpr_data(ym23_small)
 # Multiple outcomes over countries
 lpr_ccm(ym23lpr,
 outcome_vars = c("b12", "b18"),
-rec1 = c(1, 3),
+rec = c(1, 3),
 rec2 = c(5, 7))
 
 # Multiple outcomes over years
@@ -92,9 +99,19 @@ rec2 = c(5, 7))
 lpr_ccm(ym23lpr,
 outcome_vars = c("b12", "b18"),
 xvar = "wave",
-rec1 = c(1, 3),
+rec = c(1, 3),
 rec2 = c(5, 7),
 ttest = TRUE)
+}
+# Single outcome broken down by a grouping variable
+\donttest{
+lpr_ccm(
+  ym23lpr,
+  outcome_vars = "ing4",
+  xvar = "pais_lab",
+  by = "pn4",
+  rec = c(1, 3)
+)
 }
 
 }

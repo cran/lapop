@@ -20,9 +20,15 @@ lapop_cc(
   subtitle = "",
   sort = "",
   color_scheme = "#784885",
+  decimals = 0,
+  display_perc = TRUE,
+  set_x = 0,
+  text_nudge = 0,
   label_size = 5,
   max_countries = 30,
-  label_angle = 0
+  label_angle = 0,
+  horizontal = FALSE,
+  display_y = FALSE
 )
 }
 \arguments{
@@ -59,12 +65,30 @@ Default: None.}
 \item{color_scheme}{Character.  Color of bars.  Takes hex number, beginning with "#".
 Default: #784885.}
 
+\item{decimals}{Numeric. Number of decimals to display in default value labels.
+Must be an integer from 0 to 3. Default: 0.}
+
+\item{display_perc}{Logical. If TRUE, use `proplabel`-style labels (for example, with `%`).
+If FALSE, use numeric `prop` values without the percent symbol. Default: TRUE.}
+
+\item{set_x}{Numeric. Baseline from which bars should start. Must be a single
+value between -100 and 100. Default: 0. When different from 0, bars are
+plotted relative to this baseline and numeric axis labels are displayed
+automatically.}
+
+\item{text_nudge}{Numeric. Move text of data further from or closer to the
+confidence interval. Default: 0.}
+
 \item{label_size}{Numeric.  Size of text for data labels (percentages above bars).  Default: 5.}
 
 \item{max_countries}{Numeric. Threshold for automatic x-axis label rotation. When the number of unique
 country labels exceeds this value, labels will be rotated for better readability. Default: 20.}
 
 \item{label_angle}{Numeric. Angle (in degrees) to rotate x-axis labels when max_countries is exceeded. Default: 0.}
+
+\item{horizontal}{Logical. If TRUE, display bars horizontally. Default: FALSE.}
+
+\item{display_y}{Logical. If TRUE, display numeric axis values. Default: FALSE.}
 }
 \value{
 Returns an object of class \code{ggplot}, a ggplot figure showing
@@ -89,7 +113,16 @@ lapop_cc(df,
          subtitle = "\% who say domestic violence is private matter",
          source_info = "LAPOP Lab, AmericasBarometer 2021",
          highlight = "PE",
+         decimals = 1,
          ymax = 50)
+lapop_cc(df,
+         main_title = "Normalization of Intimate Partner Violence in LAC Countries",
+         subtitle = "\% who say domestic violence is private matter",
+         source_info = "LAPOP Lab, AmericasBarometer 2021",
+         highlight = "PE",
+         decimals = 1,
+         ymax = 50,
+         horizontal = TRUE)
 }
 }
 \author{

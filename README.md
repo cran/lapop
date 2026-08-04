@@ -8,12 +8,19 @@ These are helper functions to wrangle labels and produce visualizations of 'Amer
 
 ## 🛠️ Installation
 
-To install the package in your console, run:
+To install the package from CRAN in your console, run:
 
 ```r
-devtools::install_github("lapop-central/lapop", 
-                         force = TRUE, 
-                         build_vignettes = TRUE)
+install.packages(lapop)
+```
+
+For the most recent version, please use:
+```r
+pak::pak("lapop-central/lapop")
+
+### OR
+
+devtools::install_github("lapop-central/lapop", force = TRUE)
 ```
 
 ---
@@ -83,7 +90,7 @@ Other methods such as `haven::read_dta()` or `rio::import()` may fail to import 
 
 <p>5. Store the output in an R object.</p>
 
-   - File names: .csv and graphics files should have the same name. Their names should be in the following standard format: CountryYear/ts_DVcode(s)_IVcode(s)_graphtype.extension.
+   - File names: .csv and graphics files should have the same name. Their names should be in the following standard format: CountryYear_DVcode(s)_IVcode(s)_graphtype.extension
    - Examples:
       
       - mex21_countfair1_hist.csv
@@ -103,14 +110,24 @@ Other methods such as `haven::read_dta()` or `rio::import()` may fail to import 
 ---
 
 ## 🤝 Workflow: Contributing to the `lapop` R Package
+Create a new branch for your feature or bug fix.
 
+
+Document exported functions with roxygen2 comments.
+Add or update tests in tests/testthat/.
+
+Commit your changes and push the branch to your fork.
+Submit a pull request with a clear description of the change.
 1. **Fork** the repository and clone it to your local machine.
 2. **Create a new branch** for your feature or fix.
-3. Add your new function in the `R/` folder.
+3. Add or modify code in `R/` folder.
 4. Document the function with roxygen2 comments.
-5. Run `devtools::document()` to generate `.Rd` files in `man/` and update `NAMESPACE`.
-6. Commit your changes and push the branch to your fork.
-7. Submit a **pull request** to the main repository.
-8. If you find a bug, please consider contributing to the lapop package — we spent all our money on coffee and data cleaning.
+5. Run `devtools::document()` to update `NAMESPACE` and `man/`.
+6. Run `devtools::test()` and `devtools::check()`
+7. Commit your changes and push the branch to your fork.
+8. Submit a **pull request** with a clear description of the change.
+
+If you find a bug, please consider contributing to the lapop package — we spent all our money on coffee, empanadas, and data cleaning.
 
 ---
+[![](https://cranlogs.r-pkg.org/badges/lapop)](https://cran.r-project.org/package=lapop)
