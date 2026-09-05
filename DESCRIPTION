@@ -1,22 +1,22 @@
 Package: lapop
 Type: Package
 Title: Processing, Visualizing, and Labeling Americas Barometer Data
-Version: 2.1.7
+Version: 2.2
 Authors@R: c(person(given = "Robert", family = "Vidigal", 
              role = c("cre","aut"), 
-             email = "robert.vidigal@vanderbilt.edu", 
+             email = "centerforglobaldemocracy@vanderbilt.edu", 
              comment = c(ORCID = "0000-0001-5713-119X")),
              person(given = "Luke", family = "Plutowski", 
              role = c("ctb", "aut"), 
-             email = "luke.plutowski@vanderbilt.edu", 
+             email = "", 
              comment = c(ORCID = "0000-0001-8240-6722")))
 Author: Robert Vidigal [cre, aut] (ORCID:
     <https://orcid.org/0000-0001-5713-119X>),
   Luke Plutowski [ctb, aut] (ORCID:
     <https://orcid.org/0000-0001-8240-6722>)
-Date: 2026-08-04
-Maintainer: Robert Vidigal <robert.vidigal@vanderbilt.edu>
-Description: Labeling, weighting, and plotting data following custom style guidelines for use in reports, presentations, and social media posts. The Center for Global Democracy (formerly the Latin American Public Opinion Project) at Vanderbilt University is a leader in public survey research, best known for the Americas Barometer project. The publicly available data can be downloaded from: <https://www.vanderbilt.edu/lapop/data-access.php>.
+Date: 2026-09-04
+Maintainer: Robert Vidigal <centerforglobaldemocracy@vanderbilt.edu>
+Description: Labeling, weighting, and plotting data following custom style guidelines for use in reports, presentations, and social media posts. The Center for Global Democracy (formerly the Latin American Public Opinion Project) at Vanderbilt University is a leader in public survey research, best known for the Americas Barometer project. The publicly available data can be downloaded from: <https://www.vanderbilt.edu/cgd/data-access/>.
 URL: https://lapop-central.github.io/lapop/
 Depends: R (>= 4.1.0)
 Imports: ggplot2, ggtext, ggrepel, showtext, grid, gridtext, gridExtra,
@@ -41,6 +41,6 @@ Collate: 'bra23.R' 'cm23.R' 'globals.R' 'lapop-deprecated.R'
         'lpr_set_attr.R' 'lpr_set_ros.R' 'lpr_stack.R' 'lpr_ts.R'
         'world.R' 'ym23.R' 'zzz.R'
 NeedsCompilation: no
-Packaged: 2026-08-04 16:19:18 UTC; vidigar
+Packaged: 2026-09-04 18:10:59 UTC; vidigar
 Repository: CRAN
-Date/Publication: 2026-08-04 17:50:30 UTC
+Date/Publication: 2026-09-05 16:00:03 UTC
